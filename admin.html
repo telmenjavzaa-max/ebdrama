@@ -232,6 +232,22 @@ dialog::backdrop { background: #000c; }
           <tbody id="revRows"></tbody>
         </table></div>
       </div>
+      <div class="rev-box" style="margin-top:16px">
+        <div class="rev-head">
+          <h2>Хамгийн их зарагдсан кино</h2>
+          <div class="seg" id="topSeg" role="group" aria-label="Хугацаа">
+            <button type="button" data-d="1" aria-pressed="false">Өнөөдөр</button>
+            <button type="button" data-d="7" aria-pressed="false">7 хоног</button>
+            <button type="button" data-d="30" aria-pressed="true">30 хоног</button>
+            <button type="button" data-d="3650" aria-pressed="false">Бүгд</button>
+          </div>
+        </div>
+        <p class="rev-sum" id="topSum"></p>
+        <div class="table-wrap" style="border:0"><table>
+          <thead><tr><th>#</th><th>Кино</th><th class="r">Түрээс</th><th class="r">Багц</th><th class="r">Орлого</th><th style="width:30%"></th></tr></thead>
+          <tbody id="topRows"></tbody>
+        </table></div>
+      </div>
     </section>
 
     <section id="tab-payments" hidden>
@@ -892,7 +908,33 @@ dialog::backdrop { background: #000c; }
       ["Өнөөдөр", sumBy(1), true], ["Өчигдөр", Number(revData[1]?.total || 0)], ["Сүүлийн 7 хоног", sumBy(7)], ["Энэ сар", month],
     ].map(([k, v, hl]) => `<div class="stat${hl ? " hl" : ""}"><div class="k">${k}</div><div class="v">${fmt(v)}</div></div>`).join("");
     renderRevenue();
+    loadTopMovies();
   }
+  let topDays = 30;
+  async function loadTopMovies() {
+    const days = topDays;
+    $("#topRows").innerHTML = `<tr><td colspan="6" class="empty">Ачаалж байна…</td></tr>`;
+    const { data, error } = await sb.rpc("admin_top_movies", { p_days: days });
+    if (days !== topDays) return;
+    if (error) { $("#topRows").innerHTML = `<tr><td colspan="6" class="empty">${esc(error.message)}</td></tr>`; return; }
+    const rows = data || [];
+    const total = rows.reduce((s, r) => s + Number(r.total), 0);
+    const max = Math.max(1, ...rows.map((r) => Number(r.total)));
+    $("#topSum").innerHTML = `${rows.length} кино · нийт <b>${fmt(total)}</b> · Кинон дээрээс хийсэн төлбөрөөр (түрээс + тухайн кинон дээрээс авсан багц).`;
+    $("#topRows").innerHTML = rows.map((r, i) => `<tr>
+        <td class="num">${i + 1}</td>
+        <td><b>${esc(r.title)}</b></td>
+        <td class="num r">${r.rent_count}</td>
+        <td class="num r">${r.sub_count}</td>
+        <td class="num r" style="color:var(--brass);font-weight:600">${fmt(r.total)}</td>
+        <td><span class="bar" style="width:${Math.max(2, Math.round(Number(r.total) / max * 100))}%"></span></td>
+      </tr>`).join("") || `<tr><td colspan="6" class="empty">Энэ хугацаанд борлуулалт алга.</td></tr>`;
+  }
+  document.querySelectorAll("#topSeg button").forEach((b) => b.addEventListener("click", () => {
+    topDays = Number(b.dataset.d);
+    document.querySelectorAll("#topSeg button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    loadTopMovies();
+  }));
   function renderRevenue() {
     const rows = revData.slice(0, revDays);
     const total = rows.reduce((s, r) => s + Number(r.total), 0);
